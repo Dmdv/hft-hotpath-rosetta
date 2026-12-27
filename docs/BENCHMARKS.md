@@ -52,7 +52,7 @@ What the tables show:
 Flags: `-Doptimize=ReleaseFast` for Zig, `-std=c++26 -O3 -mcpu=native -flto` for C++, and
 `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `trim-paths = "object"`,
 `target-cpu=native` for Rust (with `#[optimize(speed)]` on stages/probes and `#[optimize(size)]` on
-the four cold fallback wrappers).
+the four cold fallbacks).
 
 ## Method
 

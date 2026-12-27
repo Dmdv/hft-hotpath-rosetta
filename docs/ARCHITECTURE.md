@@ -224,7 +224,9 @@ The Rust 1.101 build also uses per-function `#[optimize(size)]` on the four out-
 fallbacks (`scalar_uint`, `scalar_fixed9`, `scalar_ticker`, `microprice_i128` — shrinking
 `scalar_fixed9` from 62 to 58 arm64 instructions without touching the measured `v1` parser),
 `#[optimize(speed)]` on the exported stages and probes, and `trim-paths = "object"` in
-`rust/Cargo.toml` to strip host paths from compiled artifacts.
+`rust/Cargo.toml` so that rustc writes no absolute host path into the code it emits (on macOS the
+linker still records object-file paths in the executable debug map because the profile keeps
+`strip = "none"`).
 
 The counts in `stage_full_v2_book_microprice_ring` of the arm64 binaries:
 
