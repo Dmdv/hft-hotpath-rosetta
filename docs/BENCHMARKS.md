@@ -9,32 +9,30 @@ Nanoseconds per message, median [min..max] of 12 runs. Lower is better.
 
 | Stage (ns per message) | Zig | C++26 | Rust | Spread of medians |
 | :--- | ---: | ---: | ---: | ---: |
-| `scan_newlines_v1` | 2.98 [2.91..3.22] | 2.73 [2.65..3.06] | 3.20 [3.05..3.60] | 0.47 |
-| `parse_v1` | 88.28 [85.90..92.78] | 82.82 [80.40..109.09] | 81.93 [78.65..94.26] | 6.34 |
-| `parse_v2` | 29.11 [28.41..30.59] | 29.92 [28.69..38.56] | 29.08 [27.63..32.01] | 0.84 |
-| `parse_v2_book` | 36.67 [34.24..37.62] | 37.43 [34.67..46.62] | 36.27 [33.65..39.84] | 1.15 |
-| `parse_v2_book_microprice` | 36.78 [35.36..38.81] | 39.01 [35.90..48.27] | 36.39 [35.11..40.97] | 2.63 |
-| `full_v2_book_microprice_ring` | 39.82 [37.45..42.16] | 39.69 [38.09..48.72] | 39.42 [37.87..43.49] | 0.40 |
-| `full_v1_book_microprice_ring` | 98.57 [94.07..108.31] | 92.64 [90.11..116.45] | 89.90 [86.91..100.21] | 8.67 |
+| `scan_newlines_v1` | 3.25 [2.92..3.64] | 2.97 [2.65..3.14] | 3.31 [2.91..3.61] | 0.34 |
+| `parse_v1` | 96.68 [86.89..105.82] | 91.20 [82.19..94.89] | 88.47 [79.50..93.04] | 8.21 |
+| `parse_v2` | 31.50 [28.84..34.68] | 32.40 [29.69..33.87] | 30.72 [28.44..34.14] | 1.68 |
+| `parse_v2_book` | 37.90 [34.75..42.09] | 38.93 [35.53..40.99] | 38.07 [35.26..40.72] | 1.04 |
+| `parse_v2_book_microprice` | 39.38 [35.59..43.21] | 39.76 [36.62..42.10] | 39.27 [35.74..43.26] | 0.49 |
+| `full_v2_book_microprice_ring` | 40.25 [38.04..45.84] | 42.77 [38.70..44.36] | 42.44 [40.09..46.42] | 2.52 |
+| `full_v1_book_microprice_ring` | 106.78 [96.17..115.51] | 101.68 [95.14..109.80] | 99.74 [89.73..107.19] | 7.04 |
 
 | Speedup of medians | Zig | C++26 | Rust |
 | :--- | ---: | ---: | ---: |
-| `parse_v1` / `parse_v2` | 3.03x | 2.77x | 2.82x |
-| `full_v1_book_microprice_ring` / `full_v2_book_microprice_ring` | 2.48x | 2.33x | 2.28x |
+| `parse_v1` / `parse_v2` | 3.07x | 2.81x | 2.88x |
+| `full_v1_book_microprice_ring` / `full_v2_book_microprice_ring` | 2.65x | 2.38x | 2.35x |
 
 `scan_newlines_v1` is the SIMD scan that both parsers use; `_v1` is its version, not "scalar".
 
 What the tables show:
 
-- `v2` beats `v1` in every language: 2.77x to 3.03x for parsing, 2.28x to 2.48x for the whole
+- `v2` beats `v1` in every language: 2.81x to 3.07x for parsing, 2.35x to 2.65x for the whole
   pipeline. The gain is that of the fixed layout, the quote mask, the single schema branch and the
   SWAR numbers together, over a scalar parser that accepts any key order. Their shares are not
   measured separately.
-- In the four `v2` rows the medians of the three languages are 0.40 to 2.63 ns apart, and the ranges
+- In the four `v2` rows the medians of the three languages are 0.49 to 2.52 ns apart, and the ranges
   overlap in every row. The data does not rank the languages.
-- Two of the twelve C++ starts, in rounds 3 and 5, were slower in most stages and set the high C++
-  maxima. They are kept. The `v2` ranges overlap without them too.
-- In the two `v1` rows the medians are 6.34 and 8.67 ns apart, and the ranges overlap as well. The
+- In the two `v1` rows the medians are 8.21 and 7.04 ns apart, and the ranges overlap as well. The
   cause has not been isolated. These rows also depend on the build: an earlier pre-release build
   with the same scalar parser source measured a 111.76 ns Rust `parse_v1` median.
 
@@ -43,16 +41,18 @@ What the tables show:
 | | |
 | :--- | :--- |
 | Host | Apple M3 Ultra, 32 logical CPUs (24 performance, 8 efficiency), macOS 27.2.1 |
-| Date | 2026-12-26 |
-| Source revision | `v0.1.0` (measured immediately before the `v0.1.0` squash; only C++/Rust `publish` later changed from relaxed to release store after `dmb ish` for ThreadSanitizer, matching Zig) |
+| Date | 2026-12-27 |
+| Source revision | `a055682` |
 | Zig | 0.17.1 (LLVM 22.1.8) |
 | C++26 | Homebrew clang version 23.1.7 |
-| Rust | rustc 1.96.0 (ac68faa20 2026-05-25) (LLVM 22.1.2) |
+| Rust | rustc 1.101.0 (4fe83d837 2026-12-22) (LLVM 23.1.8) |
 | Batch | 384 messages, 46540 bytes, FNV-1a `0xe391d17c9dbf21be` |
-| Load | Shared host: 80% to 93% of the CPUs idle before each start (not observed during a run) |
+| Load | Shared host: 80% to 94% of the CPUs idle before each start (not observed during a run) |
 
 Flags: `-Doptimize=ReleaseFast` for Zig, `-std=c++26 -O3 -mcpu=native -flto` for C++, and
-`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `target-cpu=native` for Rust.
+`opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `trim-paths = "object"`,
+`target-cpu=native` for Rust (with `#[optimize(speed)]` on stages/probes and `#[optimize(size)]` on
+the four cold fallback wrappers).
 
 ## Method
 

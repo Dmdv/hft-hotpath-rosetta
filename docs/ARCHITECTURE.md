@@ -59,15 +59,15 @@ The three implementations have the same parts, so they can be read side by side.
 | Pattern | Zig | C++26 | Rust |
 | :--- | :--- | :--- | :--- |
 | 64-byte SIMD mask | [`eqMask64`](../zig/src/simd.zig#L21) | [`eq_mask_64`](../cpp26/include/simd_parser.hpp#L191) | [`eq_mask_64`](../rust/src/simd_parser.rs#L195) |
-| Quote iterator | [`QuoteIter`](../zig/src/simd.zig#L50) | [`QuoteIter`](../cpp26/include/simd_parser.hpp#L216) | [`QuoteIter`](../rust/src/simd_parser.rs#L263) |
-| One-branch schema check | [`parseTickerFast`](../zig/src/parser.zig#L321) | [`parse_ticker_fast`](../cpp26/include/simd_parser.hpp#L406) | [`parse_ticker_fast`](../rust/src/simd_parser.rs#L478) |
-| SWAR fixed-point number | [`parseFixed9V2`](../zig/src/parser.zig#L239) | [`parse_fixed9_v2`](../cpp26/include/simd_parser.hpp#L306) | [`parse_fixed9_v2`](../rust/src/simd_parser.rs#L365) |
-| Scalar baseline | [`parseTickerV1`](../zig/src/parser.zig#L269) | [`parse_ticker_v1`](../cpp26/include/simd_parser.hpp#L342) | [`parse_ticker_v1`](../rust/src/simd_parser.rs#L420) |
+| Quote iterator | [`QuoteIter`](../zig/src/simd.zig#L50) | [`QuoteIter`](../cpp26/include/simd_parser.hpp#L216) | [`QuoteIter`](../rust/src/simd_parser.rs#L250) |
+| One-branch schema check | [`parseTickerFast`](../zig/src/parser.zig#L321) | [`parse_ticker_fast`](../cpp26/include/simd_parser.hpp#L406) | [`parse_ticker_fast`](../rust/src/simd_parser.rs#L468) |
+| SWAR fixed-point number | [`parseFixed9V2`](../zig/src/parser.zig#L239) | [`parse_fixed9_v2`](../cpp26/include/simd_parser.hpp#L306) | [`parse_fixed9_v2`](../rust/src/simd_parser.rs#L352) |
+| Scalar baseline | [`parseTickerV1`](../zig/src/parser.zig#L269) | [`parse_ticker_v1`](../cpp26/include/simd_parser.hpp#L342) | [`parse_ticker_v1`](../rust/src/simd_parser.rs#L410) |
 | Vector without `memset` | [`InplaceVec`](../zig/src/containers.zig#L27) | [`InplaceVector`](../cpp26/include/hft_containers.hpp#L19) | [`InplaceVec`](../rust/src/containers.rs#L6) |
 | Stable-slot pool | [`FixedHive`](../zig/src/containers.zig#L68) | [`FixedHive`](../cpp26/include/hft_containers.hpp#L73) | [`FixedHive`](../rust/src/containers.rs#L74) |
 | Top-8 quote ladder | [`FlatBook`](../zig/src/book_ring.zig#L19) | [`FlatBook`](../cpp26/include/book_ring.hpp#L72) | [`FlatBook`](../rust/src/book_ring.rs#L19) |
 | Integer microprice | [`computeMicroprice`](../zig/src/book_ring.zig#L86) | [`compute_microprice`](../cpp26/include/book_ring.hpp#L57) | [`compute_microprice`](../rust/src/book_ring.rs#L111) |
-| SPSC ring | [`SpscRing`](../zig/src/book_ring.zig#L135) | [`SpscRing`](../cpp26/include/book_ring.hpp#L139) | [`SpscRing`](../rust/src/book_ring.rs#L173) |
+| SPSC ring | [`SpscRing`](../zig/src/book_ring.zig#L135) | [`SpscRing`](../cpp26/include/book_ring.hpp#L139) | [`SpscRing`](../rust/src/book_ring.rs#L174) |
 | Pipeline stages | [`run`](../zig/src/main.zig#L49) | [`run`](../cpp26/src/main.cpp#L70) | [`run`](../rust/src/main.rs#L79) |
 
 The [prior art](../README.md#prior-art) for these patterns is listed in the README.
@@ -111,11 +111,12 @@ the frame contains. The front pad makes the byte before an empty first frame rea
 - **NEON** has no `movemask`. Four `cmeq` results are masked with the weights 1, 2, 4 .. 128 and
   added pairwise by four `addp`, which packs 64 comparisons into 64 bits.
 
-LLVM can undo the NEON version. The weighted lanes share no bits, so an add equals an `or`. When the
-pairwise add is visible to LLVM as shuffles and an add, as in Rust's `vpaddq_u8` or in Zig vector
-code, it becomes `uzp1`, `uzp2` and `orr`: three instructions for one. Rust and Zig therefore emit
-`addp` through one line of inline assembly. In C++ the intrinsic survives; its one line of assembly
-is an empty optimizer barrier in the benchmark loop.
+LLVM can undo the NEON version. The weighted lanes share no bits, so an add equals an `or`. When
+the pairwise add is visible to LLVM as shuffles and an add, as in Zig vector code (LLVM 22.1.8) or
+earlier Rust releases (1.96 / LLVM 22.1.2), it becomes `uzp1`, `uzp2` and `orr`: three instructions
+for one. Zig therefore emits `addp` through one line of inline assembly. Both C++ (Clang 23.1.7) and
+Rust 1.101 (LLVM 23.1.8) now lower `vpaddq_u8` directly to `addp.16b`, so Rust uses zero inline
+assembly; C++'s one line of assembly is an empty optimizer barrier in the benchmark loop.
 
 ### One branch for the whole schema
 
@@ -217,6 +218,13 @@ match in both directions.
 | The quote and newline masks use SIMD | Exact instruction counts per stage | |
 | The `v2` stages do equal work | Each converts twelve groups of up to eight digits: two for each of the six numbers | |
 | No zeroing of inplace storage | `probe_inplace_vec_init` calls nothing and has no inline fill | `control_zeroed_init` zeroes the same 4 KiB |
+| Arm64 ring publish executes the full barrier | 1 `dmb ish` in `probe_ring_push`, 2 in `stage_full_v2_*` and `stage_full_v1_*` | |
+
+The Rust 1.101 build also uses per-function `#[optimize(size)]` on the four out-of-line cold
+fallbacks (`scalar_uint`, `scalar_fixed9`, `scalar_ticker`, `microprice_i128` — shrinking
+`scalar_fixed9` from 62 to 58 arm64 instructions without touching the measured `v1` parser),
+`#[optimize(speed)]` on the exported stages and probes, and `trim-paths = "object"` in
+`rust/Cargo.toml` to strip host paths from compiled artifacts.
 
 The counts in `stage_full_v2_book_microprice_ring` of the arm64 binaries:
 
