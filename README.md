@@ -15,11 +15,11 @@
 [![CI](https://github.com/Dmdv/hft-hotpath-rosetta/actions/workflows/ci.yml/badge.svg)](https://github.com/Dmdv/hft-hotpath-rosetta/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
-The same market-data hot path, written three times: in Zig 0.17, C++26 and Rust 1.96. Each version
+The same market-data hot path, written three times: in Zig 0.17, C++26 and Rust 1.101. Each version
 finds the frames of a JSON book-ticker feed, parses them, keeps the last eight uncrossed best quotes
 per side in a flat ladder, computes an integer microprice and passes the result through a lock-free
 ring. Only the standard libraries, SIMD intrinsics and at most two lines of inline assembly per
-language are used.
+language (zero in Rust 1.101) are used.
 
 The three programs must produce bit-for-bit equal results for the same input. Every stage folds the
 whole parsed message into its checksum, so the timings compare equal work, and a check of the machine
@@ -28,29 +28,29 @@ parser (`v2`), and the two must agree on every input, including malformed ones.
 
 ## Results
 
-![hft-hotpath-rosetta v0.1.0 benchmark waterfall and automated machine-code gate overview](docs/assets/hft-hotpath-rosetta-v010-overview.png)
+![hft-hotpath-rosetta v0.2.0 benchmark waterfall and automated machine-code gate overview](docs/assets/hft-hotpath-rosetta-v020-overview.png)
 
 Apple M3 Ultra, nanoseconds per message, median [min..max] of 12 interleaved runs:
 
 | Stage (ns per message) | Zig | C++26 | Rust | Spread of medians |
 | :--- | ---: | ---: | ---: | ---: |
-| `scan_newlines_v1` | 2.98 [2.91..3.22] | 2.73 [2.65..3.06] | 3.20 [3.05..3.60] | 0.47 |
-| `parse_v1` | 88.28 [85.90..92.78] | 82.82 [80.40..109.09] | 81.93 [78.65..94.26] | 6.34 |
-| `parse_v2` | 29.11 [28.41..30.59] | 29.92 [28.69..38.56] | 29.08 [27.63..32.01] | 0.84 |
-| `parse_v2_book` | 36.67 [34.24..37.62] | 37.43 [34.67..46.62] | 36.27 [33.65..39.84] | 1.15 |
-| `parse_v2_book_microprice` | 36.78 [35.36..38.81] | 39.01 [35.90..48.27] | 36.39 [35.11..40.97] | 2.63 |
-| `full_v2_book_microprice_ring` | 39.82 [37.45..42.16] | 39.69 [38.09..48.72] | 39.42 [37.87..43.49] | 0.40 |
-| `full_v1_book_microprice_ring` | 98.57 [94.07..108.31] | 92.64 [90.11..116.45] | 89.90 [86.91..100.21] | 8.67 |
+| `scan_newlines_v1` | 3.25 [2.92..3.64] | 2.97 [2.65..3.14] | 3.31 [2.91..3.61] | 0.34 |
+| `parse_v1` | 96.68 [86.89..105.82] | 91.20 [82.19..94.89] | 88.47 [79.50..93.04] | 8.21 |
+| `parse_v2` | 31.50 [28.84..34.68] | 32.40 [29.69..33.87] | 30.72 [28.44..34.14] | 1.68 |
+| `parse_v2_book` | 37.90 [34.75..42.09] | 38.93 [35.53..40.99] | 38.07 [35.26..40.72] | 1.04 |
+| `parse_v2_book_microprice` | 39.38 [35.59..43.21] | 39.76 [36.62..42.10] | 39.27 [35.74..43.26] | 0.49 |
+| `full_v2_book_microprice_ring` | 40.25 [38.04..45.84] | 42.77 [38.70..44.36] | 42.44 [40.09..46.42] | 2.52 |
+| `full_v1_book_microprice_ring` | 106.78 [96.17..115.51] | 101.68 [95.14..109.80] | 99.74 [89.73..107.19] | 7.04 |
 
 | Speedup of medians | Zig | C++26 | Rust |
 | :--- | ---: | ---: | ---: |
-| `parse_v1` / `parse_v2` | 3.03x | 2.77x | 2.82x |
-| `full_v1_book_microprice_ring` / `full_v2_book_microprice_ring` | 2.48x | 2.33x | 2.28x |
+| `parse_v1` / `parse_v2` | 3.07x | 2.81x | 2.88x |
+| `full_v1_book_microprice_ring` / `full_v2_book_microprice_ring` | 2.65x | 2.38x | 2.35x |
 
-The fixed-layout parser (`v2`: SIMD quote mask, one schema branch, SWAR numbers) is 2.77x to 3.03x
+The fixed-layout parser (`v2`: SIMD quote mask, one schema branch, SWAR numbers) is 2.81x to 3.07x
 faster than the order-agnostic scalar parser (`v1`), which is a plain baseline and not a tuned one.
-The whole pipeline is 2.28x to 2.48x faster. In every `v2` row the medians of the three languages
-are at most 2.63 ns apart and their ranges overlap, so these numbers do not rank the languages.
+The whole pipeline is 2.35x to 2.65x faster. In every `v2` row the medians of the three languages
+are at most 2.52 ns apart and their ranges overlap, so these numbers do not rank the languages.
 
 `scan_newlines_v1` is the SIMD scan that both parsers share. `_v1` is its version, not "scalar".
 
@@ -62,15 +62,15 @@ that recomputes them from the [raw data](benchmarks/data/cost_model_m3_ultra.jso
 | Pattern | Zig | C++26 | Rust |
 | :--- | :--- | :--- | :--- |
 | 64-byte SIMD mask | [`eqMask64`](zig/src/simd.zig#L21) | [`eq_mask_64`](cpp26/include/simd_parser.hpp#L191) | [`eq_mask_64`](rust/src/simd_parser.rs#L195) |
-| Quote iterator | [`QuoteIter`](zig/src/simd.zig#L50) | [`QuoteIter`](cpp26/include/simd_parser.hpp#L216) | [`QuoteIter`](rust/src/simd_parser.rs#L263) |
-| One-branch schema check | [`parseTickerFast`](zig/src/parser.zig#L321) | [`parse_ticker_fast`](cpp26/include/simd_parser.hpp#L406) | [`parse_ticker_fast`](rust/src/simd_parser.rs#L478) |
-| SWAR fixed-point number | [`parseFixed9V2`](zig/src/parser.zig#L239) | [`parse_fixed9_v2`](cpp26/include/simd_parser.hpp#L306) | [`parse_fixed9_v2`](rust/src/simd_parser.rs#L365) |
-| Scalar baseline | [`parseTickerV1`](zig/src/parser.zig#L269) | [`parse_ticker_v1`](cpp26/include/simd_parser.hpp#L342) | [`parse_ticker_v1`](rust/src/simd_parser.rs#L420) |
+| Quote iterator | [`QuoteIter`](zig/src/simd.zig#L50) | [`QuoteIter`](cpp26/include/simd_parser.hpp#L216) | [`QuoteIter`](rust/src/simd_parser.rs#L250) |
+| One-branch schema check | [`parseTickerFast`](zig/src/parser.zig#L321) | [`parse_ticker_fast`](cpp26/include/simd_parser.hpp#L406) | [`parse_ticker_fast`](rust/src/simd_parser.rs#L468) |
+| SWAR fixed-point number | [`parseFixed9V2`](zig/src/parser.zig#L239) | [`parse_fixed9_v2`](cpp26/include/simd_parser.hpp#L306) | [`parse_fixed9_v2`](rust/src/simd_parser.rs#L352) |
+| Scalar baseline | [`parseTickerV1`](zig/src/parser.zig#L269) | [`parse_ticker_v1`](cpp26/include/simd_parser.hpp#L342) | [`parse_ticker_v1`](rust/src/simd_parser.rs#L410) |
 | Vector without `memset` | [`InplaceVec`](zig/src/containers.zig#L27) | [`InplaceVector`](cpp26/include/hft_containers.hpp#L19) | [`InplaceVec`](rust/src/containers.rs#L6) |
 | Stable-slot pool | [`FixedHive`](zig/src/containers.zig#L68) | [`FixedHive`](cpp26/include/hft_containers.hpp#L73) | [`FixedHive`](rust/src/containers.rs#L74) |
 | Top-8 quote ladder | [`FlatBook`](zig/src/book_ring.zig#L19) | [`FlatBook`](cpp26/include/book_ring.hpp#L72) | [`FlatBook`](rust/src/book_ring.rs#L19) |
 | Integer microprice | [`computeMicroprice`](zig/src/book_ring.zig#L86) | [`compute_microprice`](cpp26/include/book_ring.hpp#L57) | [`compute_microprice`](rust/src/book_ring.rs#L111) |
-| SPSC ring | [`SpscRing`](zig/src/book_ring.zig#L135) | [`SpscRing`](cpp26/include/book_ring.hpp#L139) | [`SpscRing`](rust/src/book_ring.rs#L173) |
+| SPSC ring | [`SpscRing`](zig/src/book_ring.zig#L135) | [`SpscRing`](cpp26/include/book_ring.hpp#L139) | [`SpscRing`](rust/src/book_ring.rs#L174) |
 | Pipeline stages | [`run`](zig/src/main.zig#L49) | [`run`](cpp26/src/main.cpp#L70) | [`run`](rust/src/main.rs#L79) |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains each pattern and the invariant that makes it
@@ -82,7 +82,7 @@ that ship today.
 
 ## Quickstart
 
-Requirements: Zig 0.17.1, Rust 1.96.0 through `rustup`, a Clang that accepts `-std=c++26` (tested
+Requirements: Zig 0.17.1, Rust 1.101.0 through `rustup`, a Clang that accepts `-std=c++26` (tested
 with 22 and 23), `make` and `jq`. On x86_64 the CPU needs AVX2. On macOS the C++ build expects
 Homebrew LLVM; set `CXX` to use another compiler.
 
@@ -95,7 +95,7 @@ Homebrew LLVM; set `CXX` to use another compiler.
 A single implementation:
 
 ```sh
-cd rust && cargo +1.96.0 build --release && ./target/release/hft_rosetta_rust --verify
+cd rust && cargo +1.101.0 build --release && ./target/release/hft_rosetta_rust --verify
 make -C cpp26 && ./cpp26/bin/hft_rosetta_cpp26 --verify
 cd zig && zig build -Doptimize=ReleaseFast && ./zig-out/bin/hft_rosetta_zig --verify
 ```

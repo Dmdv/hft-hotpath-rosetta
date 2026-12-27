@@ -195,29 +195,16 @@ pub fn generate_synthetic_stream(n_msgs: usize) -> PaddedStream {
 pub unsafe fn eq_mask_64(p: *const u8, needle: u8) -> u64 {
     use core::arch::aarch64::*;
     const WEIGHTS: [u8; 16] = [1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128];
-    // The masked lanes share no bits, so LLVM turns the add inside `vpaddq_u8` into an `or`
-    // and then needs three instructions for it. The `asm!` keeps the single `addp`.
-    let addp = |a: uint8x16_t, b: uint8x16_t| {
-        let sum: uint8x16_t;
-        // SAFETY: one register-only NEON instruction.
-        unsafe {
-            core::arch::asm!(
-                "addp {0:v}.16b, {1:v}.16b, {2:v}.16b",
-                out(vreg) sum, in(vreg) a, in(vreg) b,
-                options(pure, nomem, nostack, preserves_flags)
-            );
-        }
-        sum
-    };
     // SAFETY: NEON is part of the aarch64 baseline; the caller guarantees the 64 bytes.
+    // Rust 1.101 (LLVM 23.1.8) lowers `vpaddq_u8` directly to `addp.16b` with no inline asm.
     unsafe {
         let (n, w) = (vdupq_n_u8(needle), vld1q_u8(WEIGHTS.as_ptr()));
         let a = vandq_u8(vceqq_u8(vld1q_u8(p), n), w);
         let b = vandq_u8(vceqq_u8(vld1q_u8(p.add(16)), n), w);
         let c = vandq_u8(vceqq_u8(vld1q_u8(p.add(32)), n), w);
         let d = vandq_u8(vceqq_u8(vld1q_u8(p.add(48)), n), w);
-        let abcd = addp(addp(a, b), addp(c, d));
-        vgetq_lane_u64::<0>(vreinterpretq_u64_u8(addp(abcd, abcd)))
+        let abcd = vpaddq_u8(vpaddq_u8(a, b), vpaddq_u8(c, d));
+        vgetq_lane_u64::<0>(vreinterpretq_u64_u8(vpaddq_u8(abcd, abcd)))
     }
 }
 
@@ -376,18 +363,21 @@ pub fn parse_fixed9_v2(s: &[u8]) -> Option<i64> {
 
 #[cold]
 #[inline(never)]
+#[optimize(size)]
 fn scalar_uint(s: &[u8]) -> Option<u64> {
     parse_uint_v1(s)
 }
 
 #[cold]
 #[inline(never)]
+#[optimize(size)]
 fn scalar_fixed9(s: &[u8]) -> Option<i64> {
     parse_fixed9_v1(s)
 }
 
 #[cold]
 #[inline(never)]
+#[optimize(size)]
 fn scalar_ticker(frame: Frame<'_>) -> Option<TickerMsg> {
     parse_ticker_v1(frame)
 }

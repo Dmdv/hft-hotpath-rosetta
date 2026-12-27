@@ -1,14 +1,13 @@
 {
-  "started": "2026-12-26T22:43:15Z",
-  "source_revision": "v0.1.0",
-  "source_revision_note": "measured immediately before the v0.1.0 squash; only C++/Rust publish later changed from relaxed to release store after dmb ish for ThreadSanitizer, matching Zig",
+  "started": "2026-12-27T09:33:59Z",
+  "source_revision": "a055682",
   "cpu": "Apple M3 Ultra",
   "logical_cpus": 32,
   "os": "macOS 27.2.1",
   "compilers": {
     "zig": "0.17.1 (LLVM 22.1.8)",
     "cpp26": "Homebrew clang version 23.1.7",
-    "rust": "rustc 1.96.0 (ac68faa20 2026-05-25) (LLVM 22.1.2)"
+    "rust": "rustc 1.101.0 (4fe83d837 2026-12-22) (LLVM 23.1.8)"
   },
   "rounds": 12,
   "iterations": 2000,
@@ -19,6 +18,6 @@
   "required_idle_pct": 80,
   "observed_idle_pct": {
     "min": 80,
-    "max": 93
+    "max": 94
   }
 }

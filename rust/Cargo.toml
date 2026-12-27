@@ -1,8 +1,8 @@
 [package]
 name = "hft_rosetta_rust"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
-rust-version = "1.96"
+rust-version = "1.101"
 description = "Rust implementation of the hft-hotpath-rosetta market-data hot path"
 repository = "https://github.com/Dmdv/hft-hotpath-rosetta"
 license = "MIT OR Apache-2.0"
@@ -23,3 +23,4 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = "none"
+trim-paths = "object"

@@ -137,6 +137,7 @@ macro_rules! stages {
         $(
             #[unsafe(no_mangle)]
             #[inline(never)]
+            #[optimize(speed)]
             fn $symbol(p: &mut Pipeline, s: &PaddedStream) -> u64 {
                 $body(p, s)
             }
