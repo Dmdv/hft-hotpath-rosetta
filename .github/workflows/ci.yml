@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64 (AVX2)
+            runner: ubuntu-26.04
+            zig_arch: x86_64
+            zig_sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          - name: Linux arm64 (NEON)
+            runner: ubuntu-26.04-arm
+            zig_arch: aarch64
+            zig_sha256: a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
+    env:
+      CXX: clang++-22
+      ZIG_VERSION: 0.17.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.96.0
+        run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt --component clippy
+
+      - name: Install Zig 0.17.1
+        env:
+          ZIG_ARCH: ${{ matrix.zig_arch }}
+          ZIG_SHA256: ${{ matrix.zig_sha256 }}
+        run: |
+          name="zig-${ZIG_ARCH}-linux-${ZIG_VERSION}"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$name.tar.xz" "https://ziglang.org/download/${ZIG_VERSION}/$name.tar.xz"
+          echo "${ZIG_SHA256}  $RUNNER_TEMP/$name.tar.xz" | sha256sum --check
+          tar -xJf "$RUNNER_TEMP/$name.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      - name: Show the toolchains and the CPU
+        run: |
+          "$CXX" --version | head -n 1
+          zig version
+          rustc +1.96.0 --version
+          objdump --version | head -n 1
+          lscpu | grep -E '^(Architecture|Model name)'
+
+      - name: Check the scripts
+        run: |
+          bash -n scripts/*.sh
+          shellcheck -x -P SCRIPTDIR/.. scripts/*.sh
+
+      - name: Build, test and compare the three implementations
+        run: ./scripts/verify-all.sh
+
+      - name: Check the disassembly of the hot paths
+        run: ./scripts/check-asm.sh
