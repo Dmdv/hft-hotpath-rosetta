@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LANGS="zig cpp26 rust"
 STAGES="scan_newlines_v1 parse_v1 parse_v2 parse_v2_book parse_v2_book_microprice
 full_v2_book_microprice_ring full_v1_book_microprice_ring"
-RUST_TOOLCHAIN="1.96.0"
+RUST_TOOLCHAIN="1.101.0"
 ZIG_VERSION="0.17.1"
 
 die() {

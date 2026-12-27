@@ -39,6 +39,7 @@ impl Checks {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+#[optimize(speed)]
 pub fn probe_inplace_vec_init(out: &mut u64) -> usize {
     let mut v = InplaceVec::<u64, 512>::new();
     let _ = v.push(*out);
@@ -49,24 +50,28 @@ pub fn probe_inplace_vec_init(out: &mut u64) -> usize {
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+#[optimize(speed)]
 pub fn probe_parse_fixed9_v2(s: &[u8]) -> Option<i64> {
     parse_fixed9_v2(s)
 }
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+#[optimize(speed)]
 pub fn probe_parse_ticker_v2(frame: Frame<'_>) -> Option<TickerMsg> {
     parse_ticker_v2(frame)
 }
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+#[optimize(speed)]
 pub fn probe_book_apply(book: &mut FlatBook, m: &TickerMsg) {
     book.apply(m);
 }
 
 #[unsafe(no_mangle)]
 #[inline(never)]
+#[optimize(speed)]
 pub fn probe_ring_push(tx: &mut Producer<'_, 65_536>, event: &BookEvent) -> bool {
     tx.try_push(*event)
 }

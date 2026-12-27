@@ -73,10 +73,10 @@ short_names() { # language
       ticker='_ZN3hft13scalar_tickerE[A-Za-z0-9_]*' microprice='_ZN3hft15microprice_i128E[a-z]*'
       ;;
     rust)
-      uint='_ZN16hft_rosetta_rust11simd_parser11scalar_uint17h[0-9a-f]{16}E'
-      fixed9='_ZN16hft_rosetta_rust11simd_parser13scalar_fixed917h[0-9a-f]{16}E'
-      ticker='_ZN16hft_rosetta_rust11simd_parser13scalar_ticker17h[0-9a-f]{16}E'
-      microprice='_ZN16hft_rosetta_rust9book_ring15microprice_i12817h[0-9a-f]{16}E'
+      uint='_RNvNtCs[A-Za-z0-9]+_16hft_rosetta_rust11simd_parser11scalar_uint'
+      fixed9='_RNvNtCs[A-Za-z0-9]+_16hft_rosetta_rust11simd_parser13scalar_fixed9'
+      ticker='_RNvNtCs[A-Za-z0-9]+_16hft_rosetta_rust11simd_parser13scalar_ticker'
+      microprice='_RNvNtCs[A-Za-z0-9]+_16hft_rosetta_rust9book_ring15microprice_i128'
       ;;
   esac
   sed -E -e "s/^$uint\$/uint/" -e "s/^$fixed9\$/fixed9/" -e "s/^$ticker\$/ticker/" \

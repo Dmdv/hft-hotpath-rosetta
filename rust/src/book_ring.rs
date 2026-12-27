@@ -8,7 +8,7 @@ use crate::simd_parser::{TickerMsg, fold};
 
 pub const LEVELS: usize = 8;
 /// Price of an empty slot. Its quantity is 0. `NO_ASK` is above every `Fixed9` price. With
-/// `i64::MAX` rustc 1.96 calls `memset_pattern16` on macOS; equal bytes are filled inline.
+/// `i64::MAX` rustc calls `memset_pattern16` on macOS; equal bytes are filled inline.
 pub const NO_BID: i64 = 0;
 pub const NO_ASK: i64 = 0x7F7F_7F7F_7F7F_7F7F;
 
@@ -122,6 +122,7 @@ pub fn compute_microprice(bid_px: i64, bid_qty: i64, ask_px: i64, ask_qty: i64) 
 /// The definition, for every input.
 #[cold]
 #[inline(never)]
+#[optimize(size)]
 pub fn microprice_i128(bid_px: i64, bid_qty: i64, ask_px: i64, ask_qty: i64) -> i64 {
     let denom = bid_qty as i128 + ask_qty as i128;
     if denom <= 0 {
